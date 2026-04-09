@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每日成功日記</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", sans-serif;
+      background: #f5f7fb;
+      color: #222;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #fff;
+      padding-bottom: 80px;
+    }
+    .header {
+      padding: 18px 16px 10px;
+      background: linear-gradient(135deg, #6a8dff, #8f6bff);
+      color: #fff;
+      border-radius: 0 0 22px 22px;
+    }
+    .quote {
+      margin-top: 12px;
+      background: rgba(255,255,255,0.18);
+      padding: 12px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .card {
+      background: #fff;
+      margin: 14px 16px;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      padding: 16px;
+    }
+    input, textarea, select, button {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      padding: 12px;
+      font-size: 15px;
+      margin-top: 8px;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    button {
+      border: none;
+      background: #6a8dff;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #eef2ff;
+      color: #4b5fd1;
+    }
+    .hidden { display: none; }
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 480px;
+      margin: auto;
+      background: #fff;
+      display: flex;
+      border-top: 1px solid #eee;
+      box-shadow: 0 -6px 20px rgba(0,0,0,0.06);
+    }
+    .nav button {
+      border-radius: 0;
+      margin: 0;
+      padding: 14px 8px;
+      background: #fff;
+      color: #444;
+      font-size: 13px;
+    }
+    .nav button.active {
+      color: #6a8dff;
+      font-weight: bold;
+    }
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .day, .weekday {
+      text-align: center;
+      padding: 10px 0;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    .weekday {
+      background: #f0f3fa;
+      font-weight: bold;
+    }
+    .day {
+      background: #f8f9fd;
+      cursor: pointer;
+      position: relative;
+    }
+    .day.has-record::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #6a8dff;
+      border-radius: 50%;
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .day.today {
+      background: #dfe8ff;
+      font-weight: bold;
+    }
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #f1f1f1;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .score-row {
+      display: grid;
+      grid-template-columns: 1fr 100px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .small {
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="loginPage" class="card">
+      <div class="section-title">每日成功日記</div>
+      <div class="small">註冊 / 登入後開始記錄你的每日進步</div>
+      <input id="nickname" placeholder="請輸入暱稱">
+      <input id="password" type="password" placeholder="請輸入密碼">
+      <button onclick="login()">登入</button>
+      <button class="secondary" onclick="register()">註冊</button>
+    </div>
+
+    <div id="mainPage" class="hidden">
+      <div class="header">
+        <div id="welcomeText">你好</div>
+        <div id="todayText"></div>
+        <div class="quote" id="dailyQuote">今日金句載入中...</div>
+      </div>
+
+      <div id="homeView">
+        <div class="card">
+          <div class="section-title">本月日曆</div>
+          <div class="calendar" id="calendar"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">今日記錄</div>
+          <div id="todayPreview">點選日曆日期開始填寫今日成功日記</div>
+        </div>
+      </div>
+
+      <div id="diaryView" class="hidden">
+        <div class="card">
+          <div class="section-title" id="diaryDateTitle">每日覆盤</div>
+
+          <div class="score-row">
+            <div>
+              <div>1. 今天做得好的一件事</div>
+              <textarea id="q1"></textarea>
+            </div>
+            <select id="score1">
+              <option value="1">1分</option>
+              <option value="2">2分</option>
+              <option value="3">3分</option>
+              <option value="4">4分</option>
+              <option value="5">5分</option>
+            </select>
+          </div>
+
+          <div class="score-row">
+            <div>
+              <div>2. 今天可以更好的一件事</div>
+              <textarea id="q2"></textarea>
+            </div>
+            <select id="score2">
+              <option value="1">1分</option>
+              <option value="2">2分</option>
+              <option value="3">3分</option>
+              <option value="4">4分</option>
+              <option value="5">5分</option>
+            </select>
+          </div>
+
+          <div class="score-row">
+            <div>
+              <div>3. 我可以怎麼想會更好</div>
+              <textarea id="q3"></textarea>
+            </div>
+            <select id="score3">
+              <option value="1">1分</option>
+              <option value="2">2分</option>
+              <option value="3">3分</option>
+              <option value="4">4分</option>
+              <option value="5">5分</option>
+            </select>
+          </div>
+
+          <button onclick="saveDiary()">儲存今日記錄</button>
+        </div>
+      </div>
+
+      <div id="leaderboardView" class="hidden">
+        <div class="card">
+          <div class="section-title">排行榜</div>
+          <div id="leaderboardList"></div>
+        </div>
+      </div>
+
+      <div id="statsView" class="hidden">
+        <div class="card">
+          <div class="section-title">成果統計</div>
+          <div id="statsSummary"></div>
+          <canvas id="statsChart"></canvas>
+        </div>
+      </div>
+
+      <div class="nav">
+        <button id="navHome" class="active" onclick="showView('home')">首頁</button>
+        <button id="navDiary" onclick="showView('diary')">記錄</button>
+        <button id="navLeaderboard" onclick="showView('leaderboard')">排行榜</button>
+        <button id="navStats" onclick="showView('stats')">統計</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let selectedDate = formatDate(new Date());
+    let chart = null;
+    let userDiaryDates = [];
+
+    function formatDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function showView(view) {
+      ['homeView','diaryView','leaderboardView','statsView'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+
+      ['navHome','navDiary','navLeaderboard','navStats'].forEach(id => {
+        document.getElementById(id).classList.remove('active');
+      });
+
+      if (view === 'home') {
+        document.getElementById('homeView').classList.remove('hidden');
+        document.getElementById('navHome').classList.add('active');
+      } else if (view === 'diary') {
+        document.getElementById('diaryView').classList.remove('hidden');
+        document.getElementById('navDiary').classList.add('active');
+        loadDiary(selectedDate);
+      } else if (view === 'leaderboard') {
+        document.getElementById('leaderboardView').classList.remove('hidden');
+        document.getElementById('navLeaderboard').classList.add('active');
+        loadLeaderboard();
+      } else if (view === 'stats') {
+        document.getElementById('statsView').classList.remove('hidden');
+        document.getElementById('navStats').classList.add('active');
+        loadStats();
+      }
+    }
+
+    function register() {
+      const nickname = document.getElementById('nickname').value.trim();
+      const password = document.getElementById('password').value.trim();
+      if (!nickname || !password) return alert('請輸入暱稱和密碼');
+
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          alert('註冊成功，請直接登入');
+        } else {
+          alert(res.message);
+        }
+      }).registerUser(nickname, password);
+    }
+
+    function login() {
+      const nickname = document.getElementById('nickname').value.trim();
+      const password = document.getElementById('password').value.trim();
+      if (!nickname || !password) return alert('請輸入暱稱和密碼');
+
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          currentUser = res.user;
+          localStorage.setItem('successDiaryUser', JSON.stringify(currentUser));
+          document.getElementById('loginPage').classList.add('hidden');
+          document.getElementById('mainPage').classList.remove('hidden');
+          initApp();
+        } else {
+          alert(res.message);
+        }
+      }).loginUser(nickname, password);
+    }
+
+    function initApp() {
+      document.getElementById('welcomeText').innerText =
+        `${currentUser.badge || ''} ${currentUser.nickname}`;
+      document.getElementById('todayText').innerText = `今天：${formatDate(new Date())}`;
+
+      google.script.run.withSuccessHandler(q => {
+        document.getElementById('dailyQuote').innerText = q;
+      }).getDailyQuote();
+
+      google.script.run.withSuccessHandler(diaries => {
+        userDiaryDates = diaries.map(d => d.date);
+        renderCalendar(new Date());
+        loadDiary(formatDate(new Date()));
+      }).getUserDiaries(currentUser.userId);
+    }
+
+    function renderCalendar(date) {
+      const cal = document.getElementById('calendar');
+      cal.innerHTML = '';
+
+      const weekdays = ['日','一','二','三','四','五','六'];
+      weekdays.forEach(w => {
+        const el = document.createElement('div');
+        el.className = 'weekday';
+        el.innerText = w;
+        cal.appendChild(el);
+      });
+
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      const firstDay = new Date(year, month, 1).getDay();
+      const lastDate = new Date(year, month + 1, 0).getDate();
+      const today = formatDate(new Date());
+
+      for (let i = 0; i < firstDay; i++) {
+        const blank = document.createElement('div');
+        cal.appendChild(blank);
+      }
+
+      for (let day = 1; day <= lastDate; day++) {
+        const fullDate = formatDate(new Date(year, month, day));
+        const el = document.createElement('div');
+        el.className = 'day';
+        el.innerText = day;
+
+        if (userDiaryDates.includes(fullDate)) {
+          el.classList.add('has-record');
+        }
+        if (fullDate === today) {
+          el.classList.add('today');
+        }
+
+        el.onclick = () => {
+          selectedDate = fullDate;
+          showView('diary');
+        };
+        cal.appendChild(el);
+      }
+    }
+
+    function loadDiary(date) {
+      document.getElementById('diaryDateTitle').innerText = `${date} 的每日覆盤`;
+      google.script.run.withSuccessHandler(res => {
+        if (res.success && res.record) {
+          document.getElementById('q1').value = res.record.q1 || '';
+          document.getElementById('q2').value = res.record.q2 || '';
+          document.getElementById('q3').value = res.record.q3 || '';
+          document.getElementById('score1').value = res.record.score1 || 1;
+          document.getElementById('score2').value = res.record.score2 || 1;
+          document.getElementById('score3').value = res.record.score3 || 1;
+
+          document.getElementById('todayPreview').innerHTML = `
+            <div><b>${date}</b></div>
+            <div>今天做得好：${res.record.q1 || '—'}</div>
+            <div>今天可更好：${res.record.q2 || '—'}</div>
+            <div>怎麼想更好：${res.record.q3 || '—'}</div>
+            <div>當日分數：${res.record.totalDayScore || 0}</div>
+          `;
+        } else {
+          document.getElementById('q1').value = '';
+          document.getElementById('q2').value = '';
+          document.getElementById('q3').value = '';
+          document.getElementById('score1').value = 1;
+          document.getElementById('score2').value = 1;
+          document.getElementById('score3').value = 1;
+
+          document.getElementById('todayPreview').innerHTML = `
+            <div><b>${date}</b></div>
+            <div>尚未填寫今日記錄</div>
+          `;
+        }
+      }).getDiaryByDate(currentUser.userId, date);
+    }
+
+    function saveDiary() {
+      const q1 = document.getElementById('q1').value.trim();
+      const q2 = document.getElementById('q2').value.trim();
+      const q3 = document.getElementById('q3').value.trim();
+      const score1 = document.getElementById('score1').value;
+      const score2 = document.getElementById('score2').value;
+      const score3 = document.getElementById('score3').value;
+
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          alert(`儲存成功，今日分數：${res.totalDayScore}`);
+          initApp();
+          showView('home');
+        }
+      }).saveDiary(currentUser.userId, selectedDate, q1, q2, q3, score1, score2, score3);
+    }
+
+    function loadLeaderboard() {
+      google.script.run.withSuccessHandler(list => {
+        const box = document.getElementById('leaderboardList');
+        box.innerHTML = '';
+        list.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'rank-item';
+          row.innerHTML = `
+            <div>${index + 1}. ${item.nickname}</div>
+            <div>${item.badge} ${item.totalScore}分</div>
+          `;
+          box.appendChild(row);
+        });
+      }).getLeaderboard();
+    }
+
+    function loadStats() {
+      google.script.run.withSuccessHandler(stats => {
+        document.getElementById('statsSummary').innerHTML = `
+          <p>累積總分：<b>${stats.totalScore}</b></p>
+          <p>連續紀錄天數：<b>${stats.streak}</b></p>
+        `;
+
+        const ctx = document.getElementById('statsChart').getContext('2d');
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: stats.trend.map(i => i.date),
+            datasets: [{
+              label: '近7日得分',
+              data: stats.trend.map(i => i.score),
+              tension: 0.3
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { display: true }
+            }
+          }
+        });
+      }).getStats(currentUser.userId);
+    }
+
+    window.onload = function() {
+      const savedUser = localStorage.getItem('successDiaryUser');
+      if (savedUser) {
+        currentUser = JSON.parse(savedUser);
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('mainPage').classList.remove('hidden');
+        initApp();
+      }
+    };
+  </script>
+</body>
+</html>
